@@ -1,0 +1,19 @@
+{
+  "tick_s": 0.06,
+  "pickup_r": 160.0,
+  "loot_lock_r": 520.0,
+  "near_r": 240.0,
+  "danger_r": 70.0,
+  "arena_soft": 480.0,
+  "arena_hard": 780.0,
+  "max_turn": 0.55,
+  "pattern_min": 1.4,
+  "pattern_max": 2.6,
+  "orbit_inner": 160.0,
+  "orbit_outer": 280.0,
+  "loot_enemy_block_r": 45.0,
+  "loot_soft_enemy_r": 100.0,
+  "greed": 1.0,
+  "buddy_pull": 0.0,
+  "notes": "Edit between rounds. Bot hot-reloads on save. greed>1 = more loot hungry. buddy_pull>0 = stay near P1 (co-op)."
+}

@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.voice-tmp/
+personas/screen-*.png
+personas/coop-*.png
+personas/brotato-window.png
+personas/join_p2_*.txt
+*.pyc
+.DS_Store
