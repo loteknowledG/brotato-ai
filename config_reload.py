@@ -3,27 +3,44 @@
 from __future__ import annotations
 
 import json
-import time
 from pathlib import Path
 from typing import Any
 
 DEFAULTS: dict[str, Any] = {
-    "tick_s": 0.06,
-    "pickup_r": 160.0,
-    "loot_lock_r": 520.0,
-    "near_r": 240.0,
-    "danger_r": 70.0,
-    "arena_soft": 480.0,
-    "arena_hard": 780.0,
-    "max_turn": 0.55,
-    "pattern_min": 1.4,
-    "pattern_max": 2.6,
-    "orbit_inner": 160.0,
-    "orbit_outer": 280.0,
-    "loot_enemy_block_r": 45.0,
-    "loot_soft_enemy_r": 100.0,
-    "greed": 1.0,
-    "buddy_pull": 0.0,
+    "tick_s": 0.05,
+    "danger_r": 55.0,
+    "loot_hold_r": 24.0,
+    "vacuum_r": 80.0,
+    "arena_cx": 600.0,
+    "arena_cy": 780.0,
+    "arena_min_x": 40.0,
+    "arena_max_x": 1160.0,
+    "arena_min_y": 50.0,
+    "arena_max_y": 1500.0,
+    "corner_margin": 140.0,
+    "tunnel_lane_r": 72.0,
+    "tunnel_spread_deg": 75.0,
+    "tunnel_samples": 15,
+    "tunnel_min_align": 0.2,
+    "barge_depth": 1,
+    "enemy_body_r": 28.0,
+    "avoid_enemy_r": 280.0,
+    "wall_slice_w": 55.0,
+    "commit_s": 0.48,
+    "break_commit_s": 0.9,
+    "max_turn_deg": 26.0,
+    "circle_window_s": 1.3,
+    "circle_net_max": 58.0,
+    "circle_path_min": 165.0,
+    "leg_min_s": 0.55,
+    "leg_max_s": 1.35,
+    "leg_spread_deg": 110.0,
+    "wander_weight": 0.42,
+    "arc_rate": 0.14,
+    "surround_r": 210.0,
+    "surround_sectors": 3,
+    "surround_min": 6,
+    "open_scan": 12,
 }
 
 CONFIG_PATH = Path(__file__).resolve().parent / "heuristic_config.json"
@@ -56,7 +73,7 @@ class HotConfig:
             raw = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
             print(f"[config] reload failed: {exc}", flush=True)
-            self._mtime = mtime  # avoid spam until next save
+            self._mtime = mtime
             return False
 
         merged = dict(DEFAULTS)
@@ -76,7 +93,6 @@ class HotConfig:
         return self.get(key)
 
 
-# Tiny helper for scripts that only need a one-liner
 _shared: HotConfig | None = None
 
 

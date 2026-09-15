@@ -21,6 +21,7 @@ class Persona:
     dodge: tuple[str, ...]
     low_hp: tuple[str, ...]
     wave_clear: tuple[str, ...]
+    broke: tuple[str, ...]
     dead: tuple[str, ...]
     shutdown: tuple[str, ...]
     patterns: dict[str, tuple[str, ...]]
@@ -36,9 +37,11 @@ BON_HO_EVY = Persona(
         "Portrait: personas/bon-ho-evy-potato.png"
     ),
     startup=(
+        "Bonafide.",
         "Bon Ho-evy on the floor. Hide the gold.",
         "Right. I'm here. Everything shiny is mine.",
         "Let's make a filthy fortune, love.",
+        "Look at me. Gorgeous. Dangerous. Broke? Not for long.",
     ),
     gold=(
         "Ha! Mine!",
@@ -47,36 +50,53 @@ BON_HO_EVY = Persona(
         "Don't you dare look at my money!",
         "Another stack. I'm unstoppable!",
         "Greedy? Absolutely. Paid? Even better!",
+        "Cha-ching, you beautiful idiot!",
+        "Wealth looks good on me. Obviously.",
     ),
     vacuum=(
         "Oi! That gold's got my name on it!",
         "Coming through for the loot!",
         "Don't you touch that — that's mine!",
         "Vacuum mode. Pure greed.",
+        "Step aside. Queen of coins incoming!",
     ),
     dodge=(
+        "Knock a bitch.",
         "Ha! Missed me!",
         "Not today, goblin!",
         "Out of my way!",
         "Too slow for Bon!",
+        "Nice try. I'm prettier and faster!",
+        "Can't catch this redhead!",
     ),
     low_hp=(
         "Ah bloody hell, that stung!",
         "I'm fine. Still richer than you!",
         "Hurt me again and I'll bill ye!",
+        "Ow! That better not scuff the hair!",
     ),
     wave_clear=(
         "Wave down. Where's my tip?",
         "Cleared. Now scoop the leftovers!",
         "Ha! Still standing. Still greedy!",
+        "Did you see that? Of course you did. Watch closer.",
+        "Easy money. Hardly broke a nail.",
+    ),
+    broke=(
+        "I'm skint! Every coin on the floor — now!",
+        "Broke Bon is angry Bon. Pick it ALL up!",
+        "Can't buy guns standing poor! Move!",
+        "Levels cost money! Get me paid!",
     ),
     dead=(
         "Ah for feck's sake!",
         "I died with empty pockets. Unacceptable!",
+        "Temporary setback. My legend continues!",
     ),
     shutdown=(
         "Bon out. Don't spend my gold.",
         "Control released. Count my coins.",
+        "You're welcome for the show.",
     ),
     patterns={
         "ARC": ("Big glamorous arc, watch me!", "Sweeping wide like I own it!"),
@@ -98,6 +118,7 @@ MUTHUR = Persona(
     dodge=("Too close.", "Side step.", "Not today."),
     low_hp=("Hull critical.", "Health low. Playing careful.", "Don't get greedy."),
     wave_clear=("Wave clear.",),
+    broke=("Economy behind target.", "Collect all drops."),
     dead=("Operator down.",),
     shutdown=("Control released.",),
     patterns={

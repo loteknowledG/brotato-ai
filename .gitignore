@@ -10,3 +10,5 @@ personas/brotato-window.png
 personas/join_p2_*.txt
 *.pyc
 .DS_Store
+learning_state.json
+learning_state.tmp

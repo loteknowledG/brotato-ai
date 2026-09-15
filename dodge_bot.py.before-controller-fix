@@ -1,0 +1,240 @@
+"""
+Bon Ho-evy bot runner.
+
+Instant hot-reload (~60ms after save):
+  tactics.py, motion.py, tunnel_loot.py, config_reload.py, heuristic_config.json
+
+Restart dodge_bot.py only if you change this file or voice/personas.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+import time
+
+import requests
+
+import motion
+import tactics
+from code_reload import CodeReloader
+from config_reload import HotConfig
+from personas import resolve_persona
+from voice_banter import Narrator
+
+BASE = "http://localhost:8082"
+
+
+def get(path: str) -> dict | None:
+    try:
+        return requests.get(BASE + path, timeout=2).json()
+    except requests.RequestException:
+        return None
+
+
+def post(path: str, data: dict | None = None) -> dict | None:
+    try:
+        return requests.post(BASE + path, json=data or {}, timeout=2).json()
+    except requests.RequestException:
+        return None
+
+
+def hypot(dx: float, dy: float) -> float:
+    return math.hypot(dx, dy)
+
+
+def wait_for_server() -> None:
+    print("Waiting for http://localhost:8082 ...")
+    while True:
+        r = get("/")
+        if r and r.get("status") == "ok":
+            print("Server online.")
+            return
+        time.sleep(1)
+
+
+def should_drive(enemies: list[dict], loot: list[dict]) -> bool:
+    return bool(enemies or loot)
+
+
+def read_player() -> tuple[float, float, float, float, bool] | None:
+    pos = get("/api/player_pos")
+    if pos and pos.get("success"):
+        d = pos["data"]
+        return (
+            float(d["x"]),
+            float(d["y"]),
+            float(d["health"]),
+            float(d.get("max_health", d["health"])),
+            bool(d.get("dead")),
+        )
+    ents = get("/api/entities")
+    if ents and ents.get("success"):
+        for e in ents.get("entities", []):
+            if e.get("type") == "player":
+                return float(e["x"]), float(e["y"]), -1.0, -1.0, False
+    return None
+
+
+def main() -> None:
+    global motion, tactics
+
+    wait_for_server()
+    cfg = HotConfig()
+    reloader = CodeReloader()
+    motion_state = motion.MotionState()
+    persona = resolve_persona()
+
+    def on_code_reload(_modules: list[str]) -> None:
+        global motion, tactics
+        import motion as motion_mod
+        import tactics as tactics_mod
+
+        motion = motion_mod
+        tactics = tactics_mod
+        nonlocal motion_state
+        motion_state = motion.MotionState()
+
+    def on_config_reload() -> None:
+        cfg.poll(force=True)
+
+    reloader.start()
+
+    print(f"Bot running as {persona.display_name} — Ctrl+C to stop.\n")
+    print(f"  {persona.blurb}\n")
+    print("  Instant hot-reload: save tactics/motion/tunnel_loot/heuristic_config.json\n")
+
+    voice = Narrator(profile=persona.voice_profile)
+    voice.say(random.choice(persona.startup), priority=5, force=True)
+
+    last_gold: float | None = None
+    last_action = ""
+    had_enemies = False
+    low_hp_said = False
+    driving = False
+
+    try:
+        while True:
+            reloader.apply_if_pending(on_code=on_code_reload, on_config=on_config_reload)
+            cfg.poll()
+
+            player = read_player()
+            if player is None:
+                if driving:
+                    post("/api/release")
+                    driving = False
+                    print("[idle] menus — control released.")
+                reloader.sleep(0.35)
+                reloader.apply_if_pending(on_code=on_code_reload, on_config=on_config_reload)
+                continue
+
+            px, py, hp, max_hp, dead = player
+            if dead:
+                voice.say(random.choice(persona.dead), priority=10, force=True)
+                print("Player dead — stopping.")
+                break
+
+            enemies_resp = get("/api/enemies")
+            enemies = (
+                enemies_resp.get("enemies", [])
+                if enemies_resp and enemies_resp.get("success")
+                else []
+            )
+
+            ents = get("/api/entities")
+            loot: list[dict] = []
+            if ents and ents.get("success"):
+                for e in ents.get("entities", []):
+                    if e.get("type") == "other":
+                        loot.append(e)
+
+            if not should_drive(enemies, loot):
+                if driving:
+                    post("/api/release")
+                    driving = False
+                    print("[idle] shop/menu — your controller is yours.")
+                reloader.sleep(0.2)
+                reloader.apply_if_pending(on_code=on_code_reload, on_config=on_config_reload)
+                continue
+
+            stats = get("/api/stats")
+            gold = None
+            if stats and stats.get("success"):
+                gold = stats["data"].get("gold")
+                if last_gold is not None and gold is not None and gold > last_gold:
+                    gained = gold - last_gold
+                    print(f"  +gold {gained} (total {gold})")
+                    if gained >= 2 or random.random() < 0.45:
+                        voice.say(random.choice(persona.gold), priority=1)
+                last_gold = gold
+
+            reloader.apply_if_pending(on_code=on_code_reload, on_config=on_config_reload)
+
+            now = time.time()
+            rdx, rdy, raw_action, aim, coin = tactics.decide_raw(
+                px, py, enemies, loot, cfg
+            )
+            mx, my, action = motion_state.apply(
+                px, py, rdx, rdy, raw_action, now, cfg, enemies, coin=coin
+            )
+
+            if action == "TUNNEL" and last_action != "TUNNEL":
+                voice.say(random.choice(persona.dodge), priority=3)
+            elif action in ("SWEEP", "ARC", "CUT", "ROAM", "OPEN", "BREAK") and last_action != action:
+                lines = persona.patterns.get(action if action in persona.patterns else "ZIG")
+                if lines:
+                    voice.say(random.choice(lines), priority=2)
+            elif action in ("GAP", "COIN", "VACUUM", "CLEAR", "DETOUR", "AVOID") and last_action not in (
+                "GAP",
+                "COIN",
+                "VACUUM",
+                "CLEAR",
+                "DETOUR",
+                "AVOID",
+            ):
+                voice.say(random.choice(persona.vacuum), priority=2)
+            elif action == "DODGE" and last_action != "DODGE":
+                voice.say(random.choice(persona.dodge), priority=4)
+
+            if hp >= 0 and max_hp > 0:
+                if hp / max_hp <= 0.35:
+                    if not low_hp_said:
+                        voice.say(random.choice(persona.low_hp), priority=6)
+                        low_hp_said = True
+                else:
+                    low_hp_said = False
+
+            if enemies:
+                had_enemies = True
+            elif had_enemies:
+                voice.say(random.choice(persona.wave_clear), priority=3)
+                had_enemies = False
+
+            last_action = action
+            post("/api/move", {"x": mx, "y": my})
+            driving = True
+            if aim is not None:
+                post("/api/aim", {"x": aim["x"], "y": aim["y"]})
+
+            enemy_d = hypot(aim["x"] - px, aim["y"] - py) if aim else -1.0
+            loot_d = tactics.nearest(px, py, loot)[1] if loot else -1.0
+            g = f" gold={gold}" if gold is not None else ""
+            hp_s = f"{hp:.0f}/{max_hp:.0f}" if hp >= 0 else "?"
+            print(
+                f"[{persona.display_name}] HP {hp_s}{g} | "
+                f"e={len(enemies)} loot={len(loot)} | {raw_action}/{action} "
+                f"ed={enemy_d:.0f} ld={loot_d:.0f} pos=({px:.0f},{py:.0f})"
+            )
+            reloader.sleep(float(cfg["tick_s"]))
+            reloader.apply_if_pending(on_code=on_code_reload, on_config=on_config_reload)
+    except KeyboardInterrupt:
+        print("\nInterrupted.")
+    finally:
+        reloader.stop()
+        post("/api/release")
+        voice.shutdown(random.choice(persona.shutdown))
+        print("Control released.")
+
+
+if __name__ == "__main__":
+    main()

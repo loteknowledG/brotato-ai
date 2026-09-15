@@ -1,4 +1,4 @@
-"""Force-join Brotato co-op as Player 2 (virtual Xbox pad via ViGEm).
+"""Join a Brotato co-op slot with a virtual Xbox pad via ViGEm.
 
 Brotato often wants a HELD confirm. Keep this process alive after join.
 """
@@ -6,6 +6,7 @@ Brotato often wants a HELD confirm. Keep this process alive after join.
 from __future__ import annotations
 
 import ctypes
+import argparse
 import time
 
 import vgamepad as vg
@@ -48,7 +49,19 @@ def nudge_stick(pad: vg.VX360Gamepad) -> None:
 
 
 def main() -> None:
-    print("Creating virtual Xbox pad for Player 2...")
+    parser = argparse.ArgumentParser(description="Join Bon Ho-evy's co-op slot.")
+    parser.add_argument(
+        "--player",
+        type=int,
+        choices=(2, 3),
+        default=2,
+        help="Expected player number after existing human players have joined",
+    )
+    args = parser.parse_args()
+
+    print(f"Creating virtual Xbox pad for Player {args.player}...")
+    if args.player == 3:
+        print("Player 2 must already be joined before this pad confirms.")
     pad = vg.VX360Gamepad()
     pad.reset()
     pad.update()
